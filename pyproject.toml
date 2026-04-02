@@ -1,0 +1,54 @@
+[project]
+name = "retoucher-ai"
+version = "0.1.0"
+description = "AI-powered photo retouch analysis using Gemini + Moondream 3"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Renato Domingues", email = "renato@tentaql.com" }]
+keywords = ["ai", "photo-retouching", "moondream", "gemini", "computer-vision"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "accelerate>=1.13.0",
+    "agno>=2.5.13",
+    "fal-client>=0.13.2",
+    "fastapi>=0.135.3",
+    "google-genai>=1.70.0",
+    "huggingface-hub[hf-xet]>=0.25,<1.0",
+    "moondream>=0.0.6",
+    "openai>=2.30.0",
+    "pillow>=12.2.0",
+    "pydantic>=2.12.5",
+    "python-dotenv>=1.0",
+    "python-multipart>=0.0.22",
+    "tokenizers>=0.20",
+    "torch>=2.11.0",
+    "transformers>=4.45,<5.0.0",
+    "uvicorn>=0.42.0",
+]
+
+[project.optional-dependencies]
+dev = ["httpx>=0.28", "ruff>=0.11"]
+
+[project.scripts]
+retoucher = "uvicorn:main"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

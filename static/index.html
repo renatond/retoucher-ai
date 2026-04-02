@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1" name="viewport"/>
+    <title>Retoucher AI</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeSlideIn {
+            0% { opacity: 0; transform: translateY(30px); filter: blur(8px); }
+            100% { opacity: 1; transform: translateY(0); filter: blur(0px); }
+        }
+        .border-gradient { position: relative; }
+        .border-gradient::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 1px;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            background: linear-gradient(225deg, rgba(255,255,255,0.0) 0%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.0) 100%);
+            pointer-events: none;
+        }
+        html, body { overflow-y: auto !important; overflow-x: hidden !important; height: auto !important; min-height: 100vh !important; }
+
+        /* Upload zone */
+        .upload-zone {
+            border: 2px dashed rgba(255,255,255,0.15);
+            transition: all 0.3s ease;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: rgb(96, 165, 250);
+            background: rgba(96, 165, 250, 0.05);
+        }
+
+        /* Analysis points */
+        .analysis-point {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 10;
+        }
+        .analysis-point::after {
+            content: "";
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            opacity: 0.4;
+            animation: pointPulse 2s ease-in-out infinite;
+        }
+        .analysis-point:hover {
+            transform: translate(-50%, -50%) scale(1.4);
+            z-index: 20;
+        }
+        .analysis-point.essential { background: #f87171; color: #f87171; }
+        .analysis-point.recommended { background: #facc15; color: #facc15; }
+        .analysis-point.optional { background: #4ade80; color: #4ade80; }
+
+        @keyframes pointPulse {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 0.1; transform: scale(1.6); }
+        }
+
+        /* Loading spinner */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: rgb(96, 165, 250);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* Card hover */
+        .report-card {
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+        .report-card:hover, .report-card.active {
+            border-color: rgba(96, 165, 250, 0.3);
+            background: rgba(255,255,255,0.08);
+        }
+        .report-card.filtered-out { display: none; }
+
+        /* Hidden scrollbar */
+        .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        /* Filter pills */
+        .filter-pill { cursor: pointer; transition: all 0.2s ease; }
+        .filter-pill:hover { opacity: 0.9; transform: translateY(-1px); }
+        .filter-pill.dimmed { opacity: 0.35; }
+
+        /* Selector buttons */
+        .type-btn.active, .backend-btn.active { box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4); }
+
+        /* Fade transitions */
+        .screen { display: none; }
+        .screen.active { display: block; animation: fadeSlideIn 0.6s ease forwards; }
+    </style>
+</head>
+<body class="min-h-screen bg-neutral-950 text-white antialiased" style="font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;">
+
+    <!-- Background grid -->
+    <div class="fixed inset-0 -z-10 bg-neutral-950">
+        <div class="absolute inset-0 opacity-[0.03]">
+            <svg class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                <defs><pattern height="64" id="grid" patternUnits="userSpaceOnUse" width="64">
+                    <path d="M64 0H0v64" fill="none" stroke="white" stroke-width="0.5"></path>
+                </pattern></defs>
+                <rect fill="url(#grid)" height="100%" width="100%"></rect>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <header class="relative z-10">
+        <nav class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
+            <a class="flex items-center gap-3 cursor-pointer" onclick="showScreen('upload')">
+                <span class="inline-flex items-center justify-center bg-white/10 w-9 h-9 rounded-full backdrop-blur border-gradient" style="border-radius: 9999px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="color: #fff;"><path d="M11.811 6.727C12.825 4.909 13.331 4 14.09 4c.757 0 1.264.909 2.277 2.727l.262.47c.288.517.432.775.657.945c.224.17.504.234 1.063.36l.51.116c1.967.445 2.95.667 3.185 1.42s-.437 1.537-1.778 3.106l-.347.406c-.381.445-.572.668-.658.944s-.057.573 0 1.168l.053.541c.203 2.094.305 3.14-.308 3.605s-1.534.041-3.377-.807l-.476-.22c-.524-.24-.786-.361-1.063-.361c-.278 0-.54.12-1.063.361l-.477.22c-1.842.848-2.763 1.272-3.376.807s-.511-1.511-.309-3.605l.053-.541c.057-.595.086-.892 0-1.168s-.276-.498-.657-.944l-.347-.406C6.57 11.575 5.9 10.79 6.135 10.038s1.218-.975 3.185-1.42l.51-.116c.559-.126.838-.19 1.063-.36s.368-.428.656-.945z" fill="currentColor"/></svg>
+                </span>
+                <span class="text-lg font-semibold tracking-tight">Retoucher AI</span>
+            </a>
+            <div class="flex items-center gap-4">
+                <div class="hidden sm:flex items-center gap-2 rounded-full border-gradient bg-white/5 px-3 py-1.5" style="border-radius: 9999px;">
+                    <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                    <span class="text-xs text-neutral-300 font-medium">AI Ready</span>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="relative z-10">
+
+        <!-- ==================== UPLOAD SCREEN ==================== -->
+        <div id="screen-upload" class="screen active">
+            <section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-16">
+                <!-- Pill -->
+                <div class="mx-auto w-fit mb-6">
+                    <div class="inline-flex items-center gap-2 rounded-full border-gradient bg-white/5 px-3 py-1.5 text-xs text-neutral-300" style="border-radius: 9999px;">
+                        <span class="inline-flex items-center justify-center rounded-full bg-blue-400/20 text-blue-300 px-2 py-0.5">v1.0</span>
+                        <span class="font-medium">Retouch Analysis</span>
+                    </div>
+                </div>
+                <!-- Heading -->
+                <div class="text-center">
+                    <h1 class="mx-auto max-w-4xl text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter">
+                        AI-Powered<br/>Photo Retouching
+                    </h1>
+                    <p class="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-neutral-300">
+                        Upload your photo and get precise, actionable retouch analysis powered by vision AI.
+                    </p>
+                </div>
+
+                <div class="mx-auto mt-12 max-w-xl">
+
+                    <!-- Retouch Type Selector -->
+                    <div class="mb-8">
+                        <p class="text-xs text-neutral-500 font-mono mb-3 text-center">Retouch Type</p>
+                        <div class="flex justify-center gap-3" id="type-selector">
+                            <button class="type-btn active inline-flex items-center gap-2 rounded-full border-gradient bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-type="skin" onclick="selectType('skin')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="8" r="5" fill="currentColor" opacity=".5"/><path d="M20 21c0-3.866-3.582-7-8-7s-8 3.134-8 7" fill="currentColor"/></svg>
+                                Skin
+                            </button>
+                            <button class="type-btn inline-flex items-center gap-2 rounded-full border-gradient bg-white/5 px-5 py-2.5 text-sm font-medium text-white/60 transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-type="astro" onclick="selectType('astro')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 16a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1zm10-6a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1zM4 12a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1z" fill="currentColor" opacity=".5"/><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>
+                                Astro
+                            </button>
+                            <button class="type-btn inline-flex items-center gap-2 rounded-full border-gradient bg-white/5 px-5 py-2.5 text-sm font-medium text-white/60 transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-type="landscape" onclick="selectType('landscape')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M2 17l5-5 4 4 5-7 6 8H2z" fill="currentColor"/><circle cx="7" cy="7" r="2" fill="currentColor" opacity=".5"/></svg>
+                                Landscape
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Upload Zone -->
+                    <div id="upload-zone" class="upload-zone rounded-2xl bg-white/5 border-gradient p-12 text-center cursor-pointer" style="border-radius: 16px;"
+                         onclick="document.getElementById('file-input').click()">
+                        <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileSelect(event)"/>
+                        <div id="upload-placeholder">
+                            <svg class="mx-auto mb-4 text-neutral-500" width="48" height="48" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12S6.477 2 12 2s10 4.477 10 10" fill="currentColor" opacity=".5"/><path d="M12 8.25a.75.75 0 0 1 .75.75v2.25H15a.75.75 0 0 1 0 1.5h-2.25V15a.75.75 0 0 1-1.5 0v-2.25H9a.75.75 0 0 1 0-1.5h2.25V9a.75.75 0 0 1 .75-.75" fill="currentColor"/></svg>
+                            <p class="text-sm text-neutral-300 font-medium">Drop your photo here or click to browse</p>
+                            <p class="mt-2 text-xs text-neutral-500">PNG, JPG up to 20MB</p>
+                        </div>
+                        <div id="upload-preview" class="hidden">
+                            <img id="preview-img" class="mx-auto max-h-64 rounded-lg"/>
+                            <p id="preview-name" class="mt-3 text-sm text-neutral-300 font-medium"></p>
+                        </div>
+                    </div>
+
+                    <!-- Moondream Backend Selector -->
+                    <div class="mt-6">
+                        <p class="text-xs text-neutral-500 font-mono mb-3 text-center">Processing Source</p>
+                        <div class="flex justify-center gap-3" id="backend-selector">
+                            <button class="backend-btn active inline-flex items-center gap-2 rounded-full border-gradient bg-white/10 px-4 py-2 text-xs font-medium text-white transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-backend="local" onclick="selectBackend('local')">
+                                <span class="h-2 w-2 rounded-full bg-green-400"></span>
+                                Local GPU
+                            </button>
+                            <button class="backend-btn inline-flex items-center gap-2 rounded-full border-gradient bg-white/5 px-4 py-2 text-xs font-medium text-white/60 transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-backend="api" onclick="selectBackend('api')">
+                                <span class="h-2 w-2 rounded-full bg-blue-400"></span>
+                                Moondream API
+                            </button>
+                            <button class="backend-btn inline-flex items-center gap-2 rounded-full border-gradient bg-white/5 px-4 py-2 text-xs font-medium text-white/60 transition-all hover:-translate-y-0.5" style="border-radius: 9999px;" data-backend="fal" onclick="selectBackend('fal')">
+                                <span class="h-2 w-2 rounded-full bg-purple-400"></span>
+                                fal.ai
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Analyze Button -->
+                    <div class="mt-6 text-center">
+                        <button id="analyze-btn" disabled
+                                class="inline-flex items-center gap-2 rounded-full bg-white text-neutral-900 px-8 py-3 text-sm font-semibold shadow-[0_1px_0_0_rgba(255,255,255,0.4)_inset,0_1px_2px_rgba(0,0,0,0.2)] hover:-translate-y-0.5 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                                style="border-radius: 9999px;"
+                                onclick="analyzeImage()">
+                            Analyze Photo
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================== LOADING SCREEN ==================== -->
+        <div id="screen-loading" class="screen">
+            <section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-32 pb-16 text-center">
+                <div class="spinner mx-auto mb-6"></div>
+                <h2 class="text-3xl sm:text-4xl tracking-tighter">Analyzing your photo</h2>
+                <p class="mt-4 text-base text-neutral-400" id="loading-status">Running AI skin analysis...</p>
+            </section>
+        </div>
+
+        <!-- ==================== RESULTS SCREEN ==================== -->
+        <div id="screen-results" class="screen">
+            <section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-16">
+                <!-- Back + Summary -->
+                <div class="flex items-center justify-between mb-8">
+                    <button onclick="showScreen('upload')"
+                            class="inline-flex gap-2 border-gradient hover:text-white transition-all hover:-translate-y-0.5 text-sm font-medium text-white/80 bg-white/5 rounded-full py-2 px-4 backdrop-blur-xl items-center"
+                            style="border-radius: 9999px;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="m15 6l-6 6l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        New Analysis
+                    </button>
+                    <div class="flex gap-3" id="summary-pills"></div>
+                </div>
+
+                <!-- Two-panel layout -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                    <!-- LEFT: Image with points (sticky) -->
+                    <div class="lg:col-span-7">
+                        <div class="lg:sticky lg:top-6">
+                            <div class="rounded-2xl bg-white/5 ring-1 ring-white/10 border-gradient" style="border-radius: 16px; overflow: hidden;">
+                                <div class="relative" id="image-container" style="overflow: visible;">
+                                    <img id="result-image" class="w-full block"/>
+                                    <div id="points-overlay" class="absolute inset-0" style="overflow: visible;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Analysis cards (scrolls naturally) -->
+                    <div class="lg:col-span-5">
+                        <div class="space-y-3" id="report-cards">
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mt-8 mb-16">
+        <div class="rounded-3xl border-gradient p-8 backdrop-blur text-center" style="background:linear-gradient(225deg,rgba(255,255,255,0.0) 0%,rgba(255,255,255,0.05) 50%,rgba(255,255,255,0.0) 100%); border-radius: 24px;">
+            <p class="text-sm text-neutral-400">Retoucher AI — Powered by Gemini & Moondream 3</p>
+        </div>
+    </footer>
+
+<script>
+    let selectedFile = null;
+    let selectedBackend = 'local';
+    let selectedType = 'skin';
+
+    // --- Type selector ---
+    function selectType(type) {
+        selectedType = type;
+        document.querySelectorAll('.type-btn').forEach(btn => {
+            const isActive = btn.getAttribute('data-type') === type;
+            btn.classList.toggle('active', isActive);
+            btn.classList.toggle('bg-white/10', isActive);
+            btn.classList.toggle('text-white', isActive);
+            btn.classList.toggle('bg-white/5', !isActive);
+            btn.classList.toggle('text-white/60', !isActive);
+        });
+    }
+
+    // --- Backend selector ---
+    function selectBackend(backend) {
+        selectedBackend = backend;
+        document.querySelectorAll('.backend-btn').forEach(btn => {
+            const isActive = btn.getAttribute('data-backend') === backend;
+            btn.classList.toggle('active', isActive);
+            btn.classList.toggle('bg-white/10', isActive);
+            btn.classList.toggle('text-white', isActive);
+            btn.classList.toggle('bg-white/5', !isActive);
+            btn.classList.toggle('text-white/60', !isActive);
+        });
+    }
+
+    // --- Screen management ---
+    function showScreen(name) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('screen-' + name).classList.add('active');
+    }
+
+    // --- Drag & Drop ---
+    const zone = document.getElementById('upload-zone');
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) {
+            document.getElementById('file-input').files = e.dataTransfer.files;
+            setPreview(e.dataTransfer.files[0]);
+        }
+    });
+
+    function handleFileSelect(event) {
+        if (event.target.files.length) setPreview(event.target.files[0]);
+    }
+
+    function setPreview(file) {
+        selectedFile = file;
+        const reader = new FileReader();
+        reader.onload = e => {
+            document.getElementById('preview-img').src = e.target.result;
+            document.getElementById('preview-name').textContent = file.name;
+            document.getElementById('upload-placeholder').classList.add('hidden');
+            document.getElementById('upload-preview').classList.remove('hidden');
+            document.getElementById('analyze-btn').disabled = false;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // --- Analyze ---
+    async function analyzeImage() {
+        if (!selectedFile) return;
+
+        showScreen('loading');
+        const statuses = [
+            'Running AI skin analysis...',
+            'Detecting facial zones...',
+            'Locating issues with vision AI...',
+            'Building retouch report...'
+        ];
+        let si = 0;
+        const statusEl = document.getElementById('loading-status');
+        const interval = setInterval(() => {
+            si = Math.min(si + 1, statuses.length - 1);
+            statusEl.textContent = statuses[si];
+        }, 4000);
+
+        try {
+            const form = new FormData();
+            form.append('image', selectedFile);
+            form.append('backend', selectedBackend);
+            form.append('prompt_type', selectedType);
+
+            const res = await fetch('/analyze', { method: 'POST', body: form });
+            clearInterval(interval);
+
+            if (!res.ok) {
+                const err = await res.json();
+                alert('Analysis failed: ' + (err.error || 'Unknown error'));
+                showScreen('upload');
+                return;
+            }
+
+            const data = await res.json();
+            renderResults(data);
+        } catch (e) {
+            clearInterval(interval);
+            alert('Network error: ' + e.message);
+            showScreen('upload');
+        }
+    }
+
+    // --- Render Results ---
+    function renderResults(data) {
+        // Set image from the local preview
+        const resultImg = document.getElementById('result-image');
+        resultImg.src = document.getElementById('preview-img').src;
+
+        // Wait for image to load to get dimensions
+        resultImg.onload = () => {
+            renderPoints(data.report, resultImg);
+            renderCards(data.report);
+            renderSummary(data.report);
+            showScreen('results');
+        };
+        if (resultImg.complete) {
+            renderPoints(data.report, resultImg);
+            renderCards(data.report);
+            renderSummary(data.report);
+            showScreen('results');
+        }
+    }
+
+    function relevanceClass(rel) {
+        return rel.toLowerCase();
+    }
+
+    function relevanceColor(rel) {
+        const map = { essential: '#f87171', recommended: '#facc15', optional: '#4ade80' };
+        return map[rel.toLowerCase()] || '#60a5fa';
+    }
+
+    function relevanceBg(rel) {
+        const map = { essential: 'bg-red-400/15 text-red-300', recommended: 'bg-yellow-400/15 text-yellow-300', optional: 'bg-green-400/15 text-green-300' };
+        return map[rel.toLowerCase()] || 'bg-blue-400/15 text-blue-300';
+    }
+
+    function renderPoints(report, img) {
+        const overlay = document.getElementById('points-overlay');
+        overlay.innerHTML = '';
+        const imgW = img.naturalWidth;
+        const imgH = img.naturalHeight;
+
+        report.forEach((item, i) => {
+            if (item.x_point == null || item.y_point == null) return;
+
+            const xPct = (item.x_point / imgW) * 100;
+            const yPct = (item.y_point / imgH) * 100;
+
+            const point = document.createElement('div');
+            point.className = 'analysis-point ' + relevanceClass(item.relevance);
+            point.style.left = xPct + '%';
+            point.style.top = yPct + '%';
+            point.setAttribute('data-index', i);
+            point.setAttribute('data-relevance', item.relevance);
+
+            // Hover: sync with right-panel card
+            point.addEventListener('mouseenter', () => {
+                document.querySelectorAll('.report-card').forEach(c => c.classList.remove('active'));
+                const card = document.querySelector(`.report-card[data-index="${i}"]`);
+                if (card) { card.classList.add('active'); card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+            });
+            point.addEventListener('mouseleave', () => {
+                document.querySelectorAll('.report-card').forEach(c => c.classList.remove('active'));
+            });
+
+            overlay.appendChild(point);
+        });
+    }
+
+    function renderCards(report) {
+        const container = document.getElementById('report-cards');
+        container.innerHTML = '';
+
+        report.forEach((item, i) => {
+            const hasCoords = item.x_point != null && item.y_point != null;
+            const card = document.createElement('div');
+            card.className = 'report-card rounded-xl bg-white/5 ring-1 ring-white/10 p-4 border-gradient cursor-pointer';
+            card.style.borderRadius = '12px';
+            card.setAttribute('data-index', i);
+            card.setAttribute('data-relevance', item.relevance);
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="inline-flex items-center rounded-full ${relevanceBg(item.relevance)} px-2 py-0.5 text-xs font-medium" style="border-radius: 9999px;">${item.relevance}</span>
+                            ${hasCoords ? `<span class="text-[10px] text-neutral-500 font-mono">(${Math.round(item.x_point)}, ${Math.round(item.y_point)})</span>` : '<span class="text-[10px] text-neutral-600 font-mono">no coords</span>'}
+                        </div>
+                        <p class="text-sm text-white font-medium leading-snug">${item.description}</p>
+                        <div class="mt-3 flex flex-wrap gap-1.5">
+                            ${item.photoshop_techniques.map(t => `<span class="inline-flex items-center rounded-full bg-white/5 text-neutral-400 px-2 py-0.5 text-[10px] font-mono" style="border-radius: 9999px;">${t}</span>`).join('')}
+                        </div>
+                    </div>
+                    <span class="flex-shrink-0 w-3 h-3 rounded-full mt-1" style="background: ${relevanceColor(item.relevance)};"></span>
+                </div>
+            `;
+
+            // Hover sync with points
+            card.addEventListener('mouseenter', () => {
+                card.classList.add('active');
+                const point = document.querySelector(`.analysis-point[data-index="${i}"]`);
+                if (point) point.style.transform = 'translate(-50%, -50%) scale(1.8)';
+            });
+            card.addEventListener('mouseleave', () => {
+                card.classList.remove('active');
+                const point = document.querySelector(`.analysis-point[data-index="${i}"]`);
+                if (point) point.style.transform = '';
+            });
+
+            container.appendChild(card);
+        });
+    }
+
+    // --- Filtering ---
+    let activeFilters = new Set(); // empty = show all
+
+    function renderSummary(report) {
+        const container = document.getElementById('summary-pills');
+        activeFilters.clear();
+        const counts = { Essential: 0, Recommended: 0, Optional: 0 };
+        report.forEach(item => { if (counts[item.relevance] !== undefined) counts[item.relevance]++; });
+
+        container.innerHTML = Object.entries(counts)
+            .filter(([, v]) => v > 0)
+            .map(([k, v]) => `<span class="filter-pill inline-flex items-center rounded-full ${relevanceBg(k)} px-2.5 py-1 text-xs font-medium" style="border-radius: 9999px;" data-filter="${k}" onclick="toggleFilter('${k}')">${v} ${k}</span>`)
+            .join('');
+    }
+
+    function toggleFilter(relevance) {
+        if (activeFilters.has(relevance)) {
+            activeFilters.delete(relevance);
+        } else {
+            activeFilters.add(relevance);
+        }
+        applyFilters();
+    }
+
+    function applyFilters() {
+        const showAll = activeFilters.size === 0;
+
+        // Update pill styles
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+            const f = pill.getAttribute('data-filter');
+            pill.classList.toggle('dimmed', !showAll && !activeFilters.has(f));
+        });
+
+        // Filter cards
+        document.querySelectorAll('.report-card').forEach(card => {
+            const rel = card.getAttribute('data-relevance');
+            card.classList.toggle('filtered-out', !showAll && !activeFilters.has(rel));
+        });
+
+        // Filter points
+        document.querySelectorAll('.analysis-point').forEach(point => {
+            const rel = point.getAttribute('data-relevance');
+            const visible = showAll || activeFilters.has(rel);
+            point.style.display = visible ? '' : 'none';
+        });
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+wheels/
+
+# Virtual environments
+.venv/
+
+# Environment variables
+.env
+
+# Uploads (runtime)
+uploads/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code
+.claude/
+
+# Images (users provide their own)
+images/
+
+# Legacy/obsolete code (kept locally, not in repo)
+frontend/
+tools/
+agent_api.py
+api.py
+obsolete/
+
+# Lock file (optional — remove this line if you want to pin deps)
+# uv.lock
