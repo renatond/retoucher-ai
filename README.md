@@ -8,6 +8,12 @@ Upload a photo, pick a retouch type (skin, astrophotography, or landscape), and 
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.135-009688)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
+### Skin Analysis
+![Skin analysis results](docs/examples/06-results-skin.png)
+
+### Landscape Analysis
+![Landscape analysis results](docs/examples/05-results-landscape.png)
+
 ---
 
 ## How It Works

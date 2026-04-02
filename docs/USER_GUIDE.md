@@ -48,6 +48,8 @@ Open **http://localhost:8001** in your browser.
 
 ## Using the Web Interface
 
+![Home screen](examples/01-home.png)
+
 ### Step 1: Choose Retouch Type
 
 Select the type of photo you're analyzing:
@@ -57,6 +59,8 @@ Select the type of photo you're analyzing:
 - **Landscape** — Nature, seascapes, mountains. Analyzes exposure, sky highlights, shadow detail, haze, color.
 
 ### Step 2: Upload Your Photo
+
+![Upload screen](examples/02-upload-skin.png)
 
 Drag and drop an image onto the upload zone, or click to browse. Supports PNG and JPG up to 20 MB.
 
@@ -74,7 +78,13 @@ Select where Moondream 3 runs for coordinate detection:
 
 Click **Analyze Photo**. The process takes 30-90 seconds depending on the image and model.
 
+![Analyzing](examples/04-analyzing.png)
+
 ### Step 5: Review Results
+
+![Results — landscape](examples/05-results-landscape.png)
+
+![Results — skin](examples/06-results-skin.png)
 
 The results screen shows:
 
